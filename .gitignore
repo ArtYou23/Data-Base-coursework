@@ -1,0 +1,12 @@
+﻿pycache/
+*.pyc
+.venv/
+venv/
+.env
+.idea/
+.vscode/
+.pytest_cache/
+.coverage
+*.log
+*.dump
+*.backup
