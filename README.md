@@ -87,6 +87,11 @@ docker compose down -v
 python3.12 -m venv .venv
 source .venv/bin/activate
 ```
+Для деактивации виртуального окружения:
+
+```bash
+deactivate
+```
 
 Установка зависимостей:
 
@@ -134,8 +139,35 @@ python -m uvicorn app.main:app --reload
 | PATCH | `/branches/{branch_id}` | Частичное обновление филиала |
 | DELETE | `/branches/{branch_id}` | Удаление филиала |
 
-Для деактивации виртуального окружения:
+
+## Тестирование приложения
+
+Для автоматизированного тестирования используются `pytest` и `TestClient`.
+
+При первоначальной инициализации PostgreSQL автоматически создаются две базы данных:
+
+- `coworking` — основная база данных.
+- `coworking_test` — база данных для автоматизированного тестирования.
+
+### Запуск тестов
 
 ```bash
-deactivate
+docker compose up -d --wait db
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest tests/app/ -v
 ```
+
+### Запуск отдельных групп тестов
+
+| Команда | Назначение |
+|---|---|
+| `python -m pytest tests/app/test_health.py -v` | Проверка работоспособности API и подключения к БД |
+| `python -m pytest tests/app/test_branches.py -v` | Проверка CRUD филиалов |
+
+Переключение на тестовую базу данных выполняется автоматически.
+Отдельный запуск Uvicorn не требуется.
+
+> Скрипты инициализации выполняются только при первом запуске PostgreSQL
+> с пустым томом данных. Для существующих баз изменения схемы применяются
+> через соответствующие миграции.
