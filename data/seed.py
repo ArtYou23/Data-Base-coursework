@@ -152,6 +152,37 @@ def booking_payments(rng, status, total, created_at):
     return []
 
 
+def apply_booking_lifecycle(cursor, booking_ids, final_statuses, payments_by_booking):
+    charges, refunds, paid_bookings = [], [], []
+    for booking_id, payments in zip(booking_ids, payments_by_booking, strict=True):
+        for payment in payments:
+            _, operation, status, _ = payment
+            if operation == "charge":
+                charges.append((booking_id, *payment))
+                if status == "succeeded":
+                    paid_bookings.append((booking_id,))
+            else:
+                refunds.append((booking_id, *payment))
+
+    # Keep the historical payment timestamps while exercising the database triggers.
+    insert_payment = """
+        INSERT INTO public.payments (booking_id, amount, operation_type, status, created_at)
+        VALUES (%s, %s, %s, %s, %s)
+    """
+    cursor.executemany(insert_payment, charges)
+    cursor.executemany(
+        "UPDATE public.bookings SET status = 'confirmed' WHERE id = %s",
+        paid_bookings,
+    )
+    cursor.executemany(insert_payment, refunds)
+    cursor.executemany(
+        "UPDATE public.bookings SET status = %s WHERE id = %s",
+        [(status, booking_id)
+         for booking_id, status in zip(booking_ids, final_statuses, strict=True)
+         if status in ("completed", "cancelled")],
+    )
+
+
 def seed_bookings(cursor, now, catalog):
     user_ids, rooms, tariffs, rate_change, services = catalog
     today = now.date()
@@ -162,6 +193,7 @@ def seed_bookings(cursor, now, catalog):
         for room in rooms for hour in (9, 11, 13, 15, 17)
     ]
     bookings, extras_by_booking, payments_by_booking = [], [], []
+    final_statuses = []
     for index, (room, starts_at) in enumerate(rng.sample(available_slots, BOOKING_COUNT)):
         minimum, old_rate, current_rate = rng.choice(tariffs)
         rate_id, multiplier = old_rate if starts_at < rate_change else current_rate
@@ -186,8 +218,9 @@ def seed_bookings(cursor, now, catalog):
         total = room_cost + sum(quantity * price for _, quantity, price in extras)
         bookings.append(
             (rng.choice(user_ids), room.id, rate_id, starts_at, ends_at,
-             rng.randint(1, room.capacity), status, room.hourly_price, total, created_at)
+             rng.randint(1, room.capacity), room.hourly_price, total, created_at)
         )
+        final_statuses.append(status)
         extras_by_booking.append(extras)
         payments_by_booking.append(booking_payments(rng, status, total, created_at))
 
@@ -197,7 +230,7 @@ def seed_bookings(cursor, now, catalog):
         INSERT INTO public.bookings (
             user_id, room_id, tariff_rate_id, starts_at, ends_at, guest_count,
             status, base_hourly_price_at_booking, total_amount, created_at
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ) VALUES (%s, %s, %s, %s, %s, %s, 'pending', %s, %s, %s)
         RETURNING id
         """,
         bookings,
@@ -212,15 +245,7 @@ def seed_bookings(cursor, now, catalog):
          for booking_id, extras in zip(booking_ids, extras_by_booking, strict=True)
          for extra in extras],
     )
-    cursor.executemany(
-        """
-        INSERT INTO public.payments (booking_id, amount, operation_type, status, created_at)
-        VALUES (%s, %s, %s, %s, %s)
-        """,
-        [(booking_id, *payment)
-         for booking_id, payments in zip(booking_ids, payments_by_booking, strict=True)
-         for payment in payments],
-    )
+    apply_booking_lifecycle(cursor, booking_ids, final_statuses, payments_by_booking)
 
 
 def seed_counts(cursor):

@@ -90,18 +90,33 @@ class Scenario:
         self.connection.execute(statement, (row_id, *values))
         return row_id
 
-    def booking(self, day, hour, status, amount=1000):
+    def booking(self, day, hour, status, amount=1000, paid_at=None):
         starts_at = datetime.combine(day, time(hour), MOSCOW)
-        return self.insert(
+        booking_id = self.insert(
             """
             INSERT INTO public.bookings (
                 id, user_id, room_id, tariff_rate_id, starts_at, ends_at, guest_count,
                 status, base_hourly_price_at_booking, total_amount, created_at
-            ) OVERRIDING SYSTEM VALUE VALUES (%s, %s, %s, %s, %s, %s, 2, %s, %s, %s, %s)
+            ) OVERRIDING SYSTEM VALUE VALUES (%s, %s, %s, %s, %s, %s, 2, 'pending', %s, %s, %s)
             """,
             self.user_id, self.rooms["Рабочая"], self.rate_id,
-            starts_at, starts_at + timedelta(hours=1), status, amount, amount,
+            starts_at, starts_at + timedelta(hours=1), amount, amount,
             starts_at - timedelta(days=10),
+        )
+        if status in ("confirmed", "completed") or (status == "cancelled" and paid_at is not None):
+            charge_at = paid_at or starts_at - timedelta(days=1)
+            self.payment(booking_id, charge_at, amount)
+            self.set_status(booking_id, "confirmed")
+            if status == "cancelled":
+                self.payment(booking_id, charge_at + timedelta(minutes=30), amount, operation="refund")
+        if status in ("completed", "cancelled"):
+            self.set_status(booking_id, status)
+        return booking_id
+
+    def set_status(self, booking_id, status):
+        self.connection.execute(
+            "UPDATE public.bookings SET status = %s WHERE id = %s",
+            (status, booking_id),
         )
 
     def payment(self, booking_id, occurred_at, amount, operation="charge", status="succeeded"):
@@ -121,7 +136,7 @@ class Scenario:
 @pytest.fixture
 def scenario(analytics_queries):
     # The transaction rolls back even when an assertion fails. Explicit negative
-    # identity values let the tests exercise public tables without advancing sequences.
+    # IDs are reserved for the fixture rows; audit triggers still run normally.
     with closing(get_connection()) as connection:
         with connection.transaction(force_rollback=True):
             yield Scenario(connection, analytics_queries)
@@ -148,15 +163,10 @@ def test_monthly_cash_uses_successful_local_payments_and_fills_empty_months(scen
     earlier_payment = datetime.combine(earlier_month, time(0, 15), MOSCOW)
     last_payment = datetime.combine(last_month, time(0, 15), MOSCOW)
 
-    completed = scenario.booking(earlier_month + timedelta(days=2), 10, "completed")
-    refunded = scenario.booking(earlier_month + timedelta(days=2), 12, "cancelled", 200)
-    scenario.payment(completed, earlier_payment, 1000)
-    scenario.payment(refunded, earlier_payment, 200)
-    scenario.payment(refunded, earlier_payment + timedelta(minutes=30), 200, operation="refund")
-
-    completed = scenario.booking(last_month + timedelta(days=2), 10, "completed", 700)
+    scenario.booking(earlier_month + timedelta(days=2), 10, "completed", paid_at=earlier_payment)
+    scenario.booking(earlier_month + timedelta(days=2), 12, "cancelled", 200, paid_at=earlier_payment)
+    scenario.booking(last_month + timedelta(days=2), 10, "completed", 700, paid_at=last_payment)
     pending = scenario.booking(last_month + timedelta(days=2), 12, "pending", 9000)
-    scenario.payment(completed, last_payment, 700)
     scenario.payment(pending, last_payment, 9000, status="failed")
     scenario.payment(pending, last_payment + timedelta(minutes=30), 9000, status="pending")
 
