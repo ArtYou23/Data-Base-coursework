@@ -15,7 +15,6 @@ app = FastAPI(
 register_exception_handlers(app)
 
 app.include_router(branches.router)
-app.include_router(branches.router)
 app.include_router(room_types.router)
 app.include_router(equipment.router)
 app.include_router(services.router)
