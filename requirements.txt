@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+psycopg[binary]
+python-dotenv
+pydantic
+email-validator
+pwdlib[argon2]
+PyJWT
+python-multipart
+pytest
+httpx
