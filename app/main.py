@@ -9,6 +9,7 @@ from app.routers import (
     room_types,
     rooms,
     services,
+    tariffs,
 )
 
 
@@ -25,6 +26,7 @@ app.include_router(room_types.router)
 app.include_router(equipment.router)
 app.include_router(services.router)
 app.include_router(rooms.router)
+app.include_router(tariffs.router)
 
 @app.get("/", include_in_schema=False)
 def root():
