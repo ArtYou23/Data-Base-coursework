@@ -8,4 +8,5 @@ pwdlib[argon2]
 PyJWT
 python-multipart
 pytest
-httpx
+httpx2
+tzdata

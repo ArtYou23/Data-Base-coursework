@@ -1,9 +1,17 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
-import psycopg
 
 from app.database import get_connection
 from app.exceptions import register_exception_handlers
+from app.routers import (
+    branches,
+    equipment,
+    room_types,
+    rooms,
+    services,
+    tariffs,
+)
+
 
 app = FastAPI(
     title="Coworking API",
@@ -12,6 +20,13 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+
+app.include_router(branches.router)
+app.include_router(room_types.router)
+app.include_router(equipment.router)
+app.include_router(services.router)
+app.include_router(rooms.router)
+app.include_router(tariffs.router)
 
 @app.get("/", include_in_schema=False)
 def root():

@@ -23,6 +23,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./docker/init_test_db.sql
+        target: /docker-entrypoint-initdb.d/03_init_test_db.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "coworking"]
       interval: 3s
