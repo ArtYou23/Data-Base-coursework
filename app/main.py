@@ -6,6 +6,7 @@ from app.exceptions import register_exception_handlers
 from app.routers import (
     branches,
     equipment,
+    maintenance,
     room_types,
     rooms,
     services,
@@ -27,6 +28,7 @@ app.include_router(equipment.router)
 app.include_router(services.router)
 app.include_router(rooms.router)
 app.include_router(tariffs.router)
+app.include_router(maintenance.router)
 
 @app.get("/", include_in_schema=False)
 def root():
