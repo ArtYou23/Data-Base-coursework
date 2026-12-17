@@ -21,7 +21,9 @@ CREATE TABLE branches (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(120) NOT NULL,
     address VARCHAR(255) NOT NULL,
-    time_zone VARCHAR(64) NOT NULL DEFAULT 'Europe/Moscow'
+    time_zone VARCHAR(64) NOT NULL DEFAULT 'Europe/Moscow',
+    CONSTRAINT branches_name_address_unique
+        UNIQUE (name, address)
 );
 
 -- 3. Типы переговорных
