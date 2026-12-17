@@ -22,11 +22,18 @@ POSTGRES_PASSWORD=your_password
 docker compose up -d --wait db
 ```
 
-Подключение миграций:
+### Применение миграций
+
+Миграции выполняются однократно в порядке их нумерации.
+
+Для обновления старой схемы БД с переходом на составные первичные ключи:
 
 ```bash
 docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 < database/migrations/001_composite_keys.sql
 ```
+
+Если составные первичные ключи уже используются в таблицах
+`room_equipment` и `booking_services`, выполнять эту миграцию не требуется.
 
 ### Подключение к базе данных
 
@@ -64,4 +71,52 @@ docker compose down
 
 ```bash
 docker compose down -v
+```
+
+## Запуск API
+
+Используемая версия Python — 3.12.
+
+Все команды выполняются из корневой директории проекта.
+
+### Первоначальная настройка
+
+Создание и активация виртуального окружения:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+Установка зависимостей:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### Запуск приложения
+
+Перед запуском приложения убедитесь, что контейнер PostgreSQL запущен.
+
+```bash
+docker compose up -d --wait db
+source .venv/bin/activate
+python -m uvicorn app.main:app --reload
+```
+
+### Доступ к API
+
+| Адрес | Назначение |
+|---|---|
+| http://127.0.0.1:8000/docs | Swagger UI |
+| http://127.0.0.1:8000/redoc | ReDoc |
+| http://127.0.0.1:8000/health | Проверка работоспособности API |
+| http://127.0.0.1:8000/health/db | Проверка подключения к БД |
+
+Для остановки приложения нажмите `Ctrl + C`.
+
+Для деактивации виртуального окружения:
+
+```bash
+deactivate
 ```
