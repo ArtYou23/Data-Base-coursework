@@ -16,11 +16,16 @@ cp .env.example .env
 POSTGRES_PASSWORD=your_password
 ```
 
-Запуск контейнера и проверка создания таблиц:
+Запуск контейнера:
 
 ```bash
 docker compose up -d --wait db
-docker compose exec db psql -U postgres -d coworking -c '\dt'
+```
+
+Подключение миграций:
+
+```bash
+docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 < database/migrations/001_composite_keys.sql
 ```
 
 ### Подключение к базе данных
