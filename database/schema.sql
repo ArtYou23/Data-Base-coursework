@@ -56,13 +56,12 @@ CREATE TABLE equipment (
 
 -- 6. Оснащение переговорных
 CREATE TABLE room_equipment (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     room_id BIGINT NOT NULL
         REFERENCES rooms(id) ON DELETE CASCADE,
     equipment_id BIGINT NOT NULL
         REFERENCES equipment(id) ON DELETE RESTRICT,
     quantity INTEGER NOT NULL CHECK (quantity > 0),
-    UNIQUE (room_id, equipment_id)
+    PRIMARY KEY (room_id, equipment_id)
 );
 
 -- 7. Технические блокировки помещений
@@ -156,7 +155,6 @@ CREATE TABLE services (
 
 -- 12. Услуги бронирования
 CREATE TABLE booking_services (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     booking_id BIGINT NOT NULL
         REFERENCES bookings(id) ON DELETE CASCADE,
     service_id BIGINT NOT NULL
@@ -165,7 +163,7 @@ CREATE TABLE booking_services (
         CHECK (quantity > 0),
     unit_price_at_booking NUMERIC(10,2) NOT NULL
         CHECK (unit_price_at_booking >= 0),
-    UNIQUE (booking_id, service_id)
+    PRIMARY KEY (booking_id, service_id)
 );
 
 -- 13. Платежи и возвраты
