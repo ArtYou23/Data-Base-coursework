@@ -1,3 +1,4 @@
+-- Запускать от владельца базы после database/roles.sql.
 BEGIN;
 
 -- Брони без отмен по комнатам. Комнаты без броней имеют значение 0.
@@ -99,6 +100,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS mv_branch_cash_monthly_branch_month_uidx
 
 -- Первичное заполнение при установке.
 REFRESH MATERIALIZED VIEW public.mv_branch_cash_monthly;
+
+GRANT SELECT ON TABLE
+    public.v_room_booking_counts,
+    public.v_branch_booking_monthly,
+    public.mv_branch_cash_monthly
+TO coworking_app;
 
 COMMIT;
 
