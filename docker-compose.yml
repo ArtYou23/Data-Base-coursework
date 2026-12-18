@@ -29,6 +29,18 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./database
+        target: /opt/database
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/init_functions.sql
+        target: /docker-entrypoint-initdb.d/04_init_functions.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "coworking"]
       interval: 3s
