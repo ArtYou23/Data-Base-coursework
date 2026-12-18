@@ -1,3 +1,5 @@
+from app.schemas.payments import PaymentResponse
+from app.services import payments as payment_service
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
@@ -119,3 +121,47 @@ def get_booking_services(
         )
 
     return service.get_booking_services(booking_id)
+
+@router.post(
+    "/{booking_id}/cancel",
+    response_model=BookingResponse,
+    summary="Отменить бронирование",
+)
+def cancel_booking(
+    user_id: CurrentUserId,
+    booking_id: int = Path(gt=0),
+):
+    return payment_service.cancel_booking(
+        booking_id=booking_id,
+        user_id=user_id,
+    )
+
+
+@router.post(
+    "/{booking_id}/complete",
+    response_model=BookingResponse,
+    summary="Завершить бронирование",
+)
+def complete_booking(
+    user_id: CurrentUserId,
+    booking_id: int = Path(gt=0),
+):
+    return payment_service.complete_booking(
+        booking_id=booking_id,
+        user_id=user_id,
+    )
+
+
+@router.get(
+    "/{booking_id}/payments",
+    response_model=list[PaymentResponse],
+    summary="Получить историю платежей бронирования",
+)
+def get_booking_payments(
+    user_id: CurrentUserId,
+    booking_id: int = Path(gt=0),
+):
+    return payment_service.get_booking_payments(
+        booking_id=booking_id,
+        user_id=user_id,
+    )
