@@ -3,13 +3,18 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, status
 
+from pydantic import AwareDatetime
+from app.database import get_connection
+from app.routers.bookings import CurrentUserId
 from app.schemas.rooms import (
+    AvailableRoomResponse,
     RoomCreate,
     RoomEquipmentCreate,
     RoomEquipmentResponse,
     RoomResponse,
     RoomUpdate,
 )
+
 from app.services import rooms as room_service
 
 
@@ -67,6 +72,74 @@ def get_rooms(
         offset=offset,
     )
 
+@router.get(
+    "/available",
+    response_model=list[AvailableRoomResponse],
+    summary="Поиск свободных помещений",
+)
+def get_available_rooms(
+    user_id: CurrentUserId,
+    starts_at: AwareDatetime,
+    ends_at: AwareDatetime,
+    guest_count: int = Query(gt=0),
+    branch_id: int | None = Query(default=None, gt=0),
+    room_type_id: int | None = Query(default=None, gt=0),
+    price_max: Decimal | None = Query(default=None, ge=0),
+    sort_by: Literal[
+        "id",
+        "name",
+        "capacity",
+        "base_hourly_price",
+    ] = "id",
+    order: Literal["asc", "desc"] = "asc",
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    if starts_at >= ends_at:
+        raise HTTPException(
+            status_code=422,
+            detail="Время окончания должно быть позже времени начала",
+        )
+
+    with get_connection() as connection:
+        user = connection.execute(
+            """
+            SELECT role
+            FROM users
+            WHERE id = %s AND is_active = TRUE
+            """,
+            (user_id,),
+        ).fetchone()
+
+    if user is None or user["role"] not in {"client", "admin"}:
+        raise HTTPException(
+            status_code=403,
+            detail="Недостаточно прав",
+        )
+
+    rooms = room_service.get_rooms(
+        name=None,
+        branch_id=branch_id,
+        room_type_id=room_type_id,
+        capacity_min=guest_count,
+        price_max=price_max,
+        status="active",
+        sort_by=sort_by,
+        order=order,
+        limit=limit,
+        offset=offset,
+        starts_at=starts_at,
+        ends_at=ends_at,
+    )
+
+    return [
+        {
+            **room,
+            "starts_at": starts_at,
+            "ends_at": ends_at,
+        }
+        for room in rooms
+    ]
 
 @router.get(
     "/{room_id}",
