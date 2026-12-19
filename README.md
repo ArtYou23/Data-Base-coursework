@@ -10,12 +10,17 @@ cd Data-Base-coursework
 cp .env.example .env
 ```
 
-В файле `.env` необходимо указать пароли владельца БД и приложения:
+В файле `.env` необходимо указать пароли владельца БД, приложения и JWT-ключ:
 
 ```env
 POSTGRES_PASSWORD=your_postgres_password
 APP_DB_PASSWORD=your_app_password
+JWT_SECRET_KEY=your_generated_secret
+JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
+
+Секрет JWT должен содержать не менее 32 байт. Его можно создать командой
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ### Роли PostgreSQL
 
@@ -30,11 +35,18 @@ APP_DB_PASSWORD=your_app_password
 python -m pytest tests/app/test_permissions.py -v
 ```
 
-Запуск контейнера:
+Запуск базы данных и API:
 
 ```bash
-docker compose up -d --wait db
+docker compose up -d --build --wait
 ```
+
+Compose запускает API после прохождения проверки готовности PostgreSQL.
+Swagger доступен по адресу `http://127.0.0.1:8000/docs`, а PostgreSQL —
+по адресу `127.0.0.1:5433` с хоста. Внутри Docker API использует `db:5432`.
+API подключается с учётными данными `APP_DB_USER` и `APP_DB_PASSWORD`.
+Параметры JWT передаются из `.env` в API и тестовый контейнер.
+Пароль владельца передаётся PostgreSQL и отдельному тестовому контейнеру.
 
 ### Аналитические отчёты
 
@@ -78,6 +90,28 @@ docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 < dat
 Если составные первичные ключи уже используются в таблицах
 `room_equipment` и `booking_services`, выполнять эту миграцию не требуется.
 
+Для существующего тома из первоначальной ветки `feature/docker` (до добавления
+серверных функций, триггеров и ролей) заполните `APP_DB_PASSWORD` в `.env`
+и обновите БД, сохранив её данные. Если миграция 002 ещё не применена,
+выполните её в обеих базах:
+
+```bash
+docker compose up -d --wait db
+docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 -f /opt/database/migrations/002_unique_branches.sql
+docker compose exec -T db psql -U postgres -d coworking_test -v ON_ERROR_STOP=1 -f /opt/database/migrations/002_unique_branches.sql
+```
+
+Затем, если функции и триггеры ещё не установлены, примените актуальные
+скрипты функций, ролей и аналитики в установленном порядке. Скрипт функций
+уже включает перенос бронирования из миграции 003.
+
+```bash
+docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/04_init_functions.sql
+docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/05_init_roles.sql
+docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/06_init_analytics.sql
+docker compose up -d --build --wait
+```
+
 ### Подключение к базе данных
 
 Для графического представления базы данных можно использовать DBeaver, pgAdmin 4 или расширение PostgreSQL для VS Code.
@@ -92,10 +126,10 @@ docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 < dat
 
 ## Команды для работы над проектом
 
-Запуск и при необходимости пересоздание контейнера:
+Запуск и при необходимости пересборка контейнеров:
 
 ```bash
-docker compose up -d --wait db
+docker compose up -d --build --wait
 ```
 
 Остановка контейнера:
@@ -122,6 +156,9 @@ docker compose down -v
 
 Все команды выполняются из корневой директории проекта.
 
+При запуске через Docker Compose отдельное виртуальное окружение и ручной
+запуск Uvicorn не требуются. Следующие шаги описывают локальный запуск API.
+
 ### Первоначальная настройка
 
 Создание и активация виртуального окружения:
@@ -147,6 +184,7 @@ python -m pip install -r requirements.txt
 Перед запуском приложения убедитесь, что контейнер PostgreSQL запущен.
 
 ```bash
+docker compose stop api
 docker compose up -d --wait db
 source .venv/bin/activate
 python -m uvicorn app.main:app --reload
@@ -193,6 +231,14 @@ python -m uvicorn app.main:app --reload
 - `coworking_test` — база данных для автоматизированного тестирования.
 
 ### Запуск тестов
+
+В отдельном тестовом контейнере:
+
+```bash
+docker compose --profile test run --rm --build tests
+```
+
+Локально:
 
 ```bash
 docker compose up -d --wait db
