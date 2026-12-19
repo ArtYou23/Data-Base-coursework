@@ -9,6 +9,7 @@ def get_current_user_id() -> int:
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Необходима авторизация",
+        headers={"WWW-Authenticate": "Bearer"},
     )
 
 

@@ -1,5 +1,4 @@
 from typing import Literal
-
 from fastapi import APIRouter, HTTPException, Path, Query, status
 from pydantic import AwareDatetime
 
@@ -11,6 +10,7 @@ from app.schemas.bookings import (
     BookingUpdate,
 )
 from app.schemas.payments import PaymentResponse
+from app.schemas.errors import ErrorResponse
 from app.services import bookings as service
 from app.services import payments as payment_service
 
@@ -182,13 +182,20 @@ def get_booking_payments(
         "и администратору."
     ),
     responses={
-        401: {"description": "Необходима авторизация"},
-        403: {"description": "Недостаточно прав"},
-        404: {"description": "Бронирование не найдено"},
-        409: {"description": "Конфликт бронирования"},
-        422: {"description": "Некорректный период аренды"},
+        404: {
+            "model": ErrorResponse,
+            "description": "Бронирование не найдено",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": (
+                "Конфликт с другим бронированием, техническим "
+                "обслуживанием или текущим состоянием бронирования"
+            ),
+        },
     },
 )
+
 def reschedule_booking(
     data: BookingUpdate,
     user: BookingUser,
