@@ -8,13 +8,28 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from app.database import get_connection
 from app.routers.bookings import get_current_user_id
 from app.services import bookings as booking_service
 from app.services import payments as payment_service
 
 from app.routers import rooms as room_router
 from app.services import rooms as room_service
+
+import os
+
+import psycopg
+from psycopg.rows import dict_row
+
+def get_test_admin_connection():
+    return psycopg.connect(
+        host=os.environ["POSTGRES_HOST"],
+        port=os.environ["POSTGRES_PORT"],
+        dbname="coworking_test",
+        user=os.environ["POSTGRES_USER"],
+        password=os.environ["POSTGRES_PASSWORD"],
+        row_factory=dict_row,
+        connect_timeout=5,
+    )
 
 @pytest.fixture
 def client(monkeypatch):
@@ -97,13 +112,19 @@ def created_room(client, room_data):
 
 @pytest.fixture
 def booking_connection(client, monkeypatch, created_room):
-    with get_connection() as connection:
+    with get_test_admin_connection() as connection:
         with connection.transaction(force_rollback=True):
 
             @contextmanager
             def test_connection():
                 with connection.transaction():
+                    connection.execute(
+                        "SET LOCAL ROLE coworking_app"
+                    )
+
                     yield connection
+
+                    connection.execute("RESET ROLE")
 
             monkeypatch.setattr(
                 booking_service,

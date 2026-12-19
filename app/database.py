@@ -13,8 +13,8 @@ def get_connection():
         host=os.environ["POSTGRES_HOST"],
         port=os.environ["POSTGRES_PORT"],
         dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
+        user=os.environ["APP_DB_USER"],
+        password=os.environ["APP_DB_PASSWORD"],
         row_factory=dict_row,
         connect_timeout=5,
     )
