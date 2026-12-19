@@ -1,23 +1,34 @@
-from app.schemas.payments import PaymentResponse
-from app.services import payments as payment_service
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, status
 from pydantic import AwareDatetime
 
+from app.dependencies import AdminId, BookingUser, ClientId
 from app.schemas.bookings import (
     BookingCreate,
     BookingResponse,
     BookingServiceResponse,
 )
+from app.schemas.payments import PaymentResponse
 from app.services import bookings as service
-from app.dependencies import CurrentUserId
+from app.services import payments as payment_service
+
 
 router = APIRouter(
     prefix="/bookings",
     tags=["Бронирования"],
 )
 
+
+def check_booking_access(user: dict, booking: dict) -> None:
+    if user["role"] == "admin":
+        return
+
+    if booking["user_id"] != user["id"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Нет доступа к бронированию",
+        )
 
 
 @router.post(
@@ -28,7 +39,7 @@ router = APIRouter(
 )
 def create_booking(
     data: BookingCreate,
-    user_id: CurrentUserId,
+    user_id: ClientId,
 ):
     return service.create_booking(data, user_id)
 
@@ -36,10 +47,11 @@ def create_booking(
 @router.get(
     "",
     response_model=list[BookingResponse],
-    summary="Получить список своих бронирований",
+    summary="Получить список бронирований",
 )
 def get_bookings(
-    user_id: CurrentUserId,
+    user: BookingUser,
+    user_id: int | None = Query(default=None, gt=0),
     room_id: int | None = Query(default=None, gt=0),
     status: Literal[
         "pending",
@@ -61,6 +73,15 @@ def get_bookings(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
+    if user["role"] == "client":
+        if user_id is not None and user_id != user["id"]:
+            raise HTTPException(
+                status_code=403,
+                detail="Нет доступа к чужим бронированиям",
+            )
+
+        user_id = user["id"]
+
     return service.get_bookings(
         user_id=user_id,
         room_id=room_id,
@@ -80,16 +101,12 @@ def get_bookings(
     summary="Получить бронирование по ID",
 )
 def get_booking_by_id(
-    user_id: CurrentUserId,
+    user: BookingUser,
     booking_id: int = Path(gt=0),
 ):
     booking = service.get_booking_by_id(booking_id)
 
-    if booking["user_id"] != user_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Нет доступа к бронированию",
-        )
+    check_booking_access(user, booking)
 
     return booking
 
@@ -100,18 +117,15 @@ def get_booking_by_id(
     summary="Получить услуги бронирования",
 )
 def get_booking_services(
-    user_id: CurrentUserId,
+    user: BookingUser,
     booking_id: int = Path(gt=0),
 ):
     booking = service.get_booking_by_id(booking_id)
 
-    if booking["user_id"] != user_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Нет доступа к бронированию",
-        )
+    check_booking_access(user, booking)
 
     return service.get_booking_services(booking_id)
+
 
 @router.post(
     "/{booking_id}/cancel",
@@ -119,12 +133,12 @@ def get_booking_services(
     summary="Отменить бронирование",
 )
 def cancel_booking(
-    user_id: CurrentUserId,
+    user: BookingUser,
     booking_id: int = Path(gt=0),
 ):
     return payment_service.cancel_booking(
         booking_id=booking_id,
-        user_id=user_id,
+        user_id=user["id"],
     )
 
 
@@ -134,7 +148,7 @@ def cancel_booking(
     summary="Завершить бронирование",
 )
 def complete_booking(
-    user_id: CurrentUserId,
+    user_id: AdminId,
     booking_id: int = Path(gt=0),
 ):
     return payment_service.complete_booking(
@@ -149,10 +163,10 @@ def complete_booking(
     summary="Получить историю платежей бронирования",
 )
 def get_booking_payments(
-    user_id: CurrentUserId,
+    user: BookingUser,
     booking_id: int = Path(gt=0),
 ):
     return payment_service.get_booking_payments(
         booking_id=booking_id,
-        user_id=user_id,
+        user_id=user["id"],
     )

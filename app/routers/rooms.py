@@ -4,8 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from pydantic import AwareDatetime
-from app.database import get_connection
-from app.dependencies import CurrentUserId
+from app.dependencies import BookingUser
 from app.schemas.rooms import (
     AvailableRoomResponse,
     RoomCreate,
@@ -78,7 +77,7 @@ def get_rooms(
     summary="Поиск свободных помещений",
 )
 def get_available_rooms(
-    user_id: CurrentUserId,
+    user: BookingUser,
     starts_at: AwareDatetime,
     ends_at: AwareDatetime,
     guest_count: int = Query(gt=0),
@@ -99,22 +98,6 @@ def get_available_rooms(
         raise HTTPException(
             status_code=422,
             detail="Время окончания должно быть позже времени начала",
-        )
-
-    with get_connection() as connection:
-        user = connection.execute(
-            """
-            SELECT role
-            FROM users
-            WHERE id = %s AND is_active = TRUE
-            """,
-            (user_id,),
-        ).fetchone()
-
-    if user is None or user["role"] not in {"client", "admin"}:
-        raise HTTPException(
-            status_code=403,
-            detail="Недостаточно прав",
         )
 
     rooms = room_service.get_rooms(

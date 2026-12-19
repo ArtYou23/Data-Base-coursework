@@ -1,5 +1,6 @@
 import pytest
 
+pytestmark = pytest.mark.usefixtures("catalog_admin_access")
 
 def test_create_room(created_room, room_data):
     assert created_room["name"] == room_data["name"]
