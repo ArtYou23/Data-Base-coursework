@@ -3,6 +3,7 @@ from fastapi.responses import RedirectResponse
 
 from app.database import get_connection
 from app.exceptions import register_exception_handlers
+from app.routers import auth, users
 from app.routers import (
     bookings,
     branches,
@@ -23,6 +24,9 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+
+app.include_router(auth.router)
+app.include_router(users.router)
 
 app.include_router(branches.router)
 app.include_router(room_types.router)
