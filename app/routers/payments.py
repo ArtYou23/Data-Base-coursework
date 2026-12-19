@@ -2,7 +2,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Path, Query, status
 
-from app.routers.bookings import CurrentUserId
+from app.dependencies import CurrentUserId
 from app.schemas.payments import PaymentCreate, PaymentResponse
 from app.services import payments as service
 

@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from app.main import app
-from app.routers.bookings import get_current_user_id
+from app.dependencies import get_current_user_id
 
 
 def test_full_booking_lifecycle(

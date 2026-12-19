@@ -1,3 +1,6 @@
+from app import dependencies
+from app.services import maintenance as maintenance_service
+
 import pytest
 from fastapi.testclient import TestClient
 from contextlib import ExitStack
@@ -8,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from app.routers.bookings import get_current_user_id
+from app.dependencies import get_current_user_id
 from app.services import bookings as booking_service
 from app.services import payments as payment_service
 
@@ -150,6 +153,18 @@ def booking_connection(client, monkeypatch, created_room):
                 test_connection,
             )
 
+            monkeypatch.setattr(
+                dependencies,
+                "get_connection",
+                test_connection,
+            )
+
+            monkeypatch.setattr(
+                maintenance_service,
+                "get_connection",
+                test_connection,
+            )
+            
             yield connection
 
 @pytest.fixture

@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from pydantic import AwareDatetime
 from app.database import get_connection
-from app.routers.bookings import CurrentUserId
+from app.dependencies import CurrentUserId
 from app.schemas.rooms import (
     AvailableRoomResponse,
     RoomCreate,

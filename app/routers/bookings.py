@@ -1,8 +1,8 @@
 from app.schemas.payments import PaymentResponse
 from app.services import payments as payment_service
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, HTTPException, Path, Query, status
 from pydantic import AwareDatetime
 
 from app.schemas.bookings import (
@@ -11,22 +11,13 @@ from app.schemas.bookings import (
     BookingServiceResponse,
 )
 from app.services import bookings as service
-
+from app.dependencies import CurrentUserId
 
 router = APIRouter(
     prefix="/bookings",
     tags=["Бронирования"],
 )
 
-
-def get_current_user_id() -> int:
-    raise HTTPException(
-        status_code=401,
-        detail="Необходима авторизация",
-    )
-
-
-CurrentUserId = Annotated[int, Depends(get_current_user_id)]
 
 
 @router.post(

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import AwareDatetime
 
 from app.schemas.maintenance import (
@@ -9,7 +9,7 @@ from app.schemas.maintenance import (
     MaintenanceUpdate,
 )
 from app.services import maintenance as maintenance_service
-
+from app.dependencies import require_admin
 
 router = APIRouter(
     prefix="/maintenance-blocks",
@@ -19,6 +19,7 @@ router = APIRouter(
 
 @router.post(
     "",
+    dependencies=[Depends(require_admin)],
     response_model=MaintenanceResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Создать техническую блокировку",
@@ -86,6 +87,7 @@ def get_maintenance_block_by_id(block_id: int = Path(gt=0)):
 
 @router.patch(
     "/{block_id}",
+    dependencies=[Depends(require_admin)],
     response_model=MaintenanceResponse,
     summary="Изменить техническую блокировку",
     responses={
