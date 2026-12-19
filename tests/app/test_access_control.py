@@ -229,8 +229,8 @@ def test_inactive_user_cannot_read_catalog(
 
     response = authorized_client.get("/rooms")
 
-    assert response.status_code == 403
-
+    assert response.status_code == 401
+    assert response.json()["code"] == "UNAUTHORIZED"
 
 def test_client_cannot_cancel_another_booking(
     authorized_client,

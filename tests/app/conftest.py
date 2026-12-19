@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 
-from app import dependencies
+from app.services import users as user_service
 from app.dependencies import get_current_user_id
 from app.main import app
 from app.services import bookings as booking_service
@@ -216,7 +216,7 @@ def booking_connection(client, created_room):
                     payment_service,
                     room_service,
                     maintenance_service,
-                    dependencies,
+                    user_service,
                 ):
                     patch.setattr(
                         module,
@@ -325,16 +325,20 @@ def booking_dependencies(
 
 
 @pytest.fixture
-def authorized_client(client, booking_dependencies):
+def authorized_client(
+    client,
+    booking_dependencies,
+    monkeypatch,
+):
     user_id = booking_dependencies["user_id"]
 
-    app.dependency_overrides[get_current_user_id] = lambda: user_id
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user_id,
+        lambda: user_id,
+    )
 
-    try:
-        yield client
-    finally:
-        app.dependency_overrides.pop(get_current_user_id, None)
-
+    yield client
 
 @pytest.fixture
 def booking_data(booking_dependencies):
@@ -398,24 +402,18 @@ def admin_user(booking_connection):
 
 
 @pytest.fixture
-def admin_client(authorized_client, admin_user):
-    previous_override = app.dependency_overrides.get(
-        get_current_user_id
+def admin_client(
+    authorized_client,
+    admin_user,
+    monkeypatch,
+):
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user_id,
+        lambda: admin_user["id"],
     )
 
-    app.dependency_overrides[get_current_user_id] = (
-        lambda: admin_user["id"]
-    )
-
-    try:
-        yield authorized_client
-    finally:
-        if previous_override is None:
-            app.dependency_overrides.pop(get_current_user_id, None)
-        else:
-            app.dependency_overrides[get_current_user_id] = (
-                previous_override
-            )
+    yield authorized_client
 
 @pytest.fixture
 def manager_user(booking_connection):
@@ -440,12 +438,15 @@ def manager_user(booking_connection):
 
 
 @pytest.fixture
-def manager_client(client, manager_user):
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setitem(
-            app.dependency_overrides,
-            get_current_user_id,
-            lambda: manager_user["id"],
-        )
+def manager_client(
+    client,
+    manager_user,
+    monkeypatch,
+):
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user_id,
+        lambda: manager_user["id"],
+    )
 
-        yield client
+    yield client

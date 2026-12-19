@@ -9,6 +9,7 @@ from app.dependencies import (
 )
 from app.exceptions import register_exception_handlers
 from app.routers import (
+    auth,
     bookings,
     branches,
     equipment,
@@ -19,6 +20,7 @@ from app.routers import (
     rooms,
     services,
     tariffs,
+    users,
 )
 from app.schemas.errors import ErrorResponse
 
@@ -59,6 +61,21 @@ protected_responses = {
 
 catalog_dependencies = [Depends(require_catalog_access)]
 
+
+app.include_router(
+    auth.router,
+    responses={
+        422: {
+            "model": ErrorResponse,
+            "description": "Ошибка проверки входных данных",
+        },
+    },
+)
+
+app.include_router(
+    users.router,
+    responses=protected_responses,
+)
 
 app.include_router(
     branches.router,
