@@ -36,6 +36,35 @@ python -m pytest tests/app/test_permissions.py -v
 docker compose up -d --wait db
 ```
 
+### Аналитические отчёты
+
+При чистой инициализации PostgreSQL представления и индексы создаются
+в `coworking` и `coworking_test` после настройки ролей. Для существующего тома
+с уже настроенными ролями запустите тот же скрипт от владельца БД:
+
+```bash
+docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/06_init_analytics.sql
+```
+
+Маршруты API принимают необязательный `branch_id`.
+
+| Маршрут | Период и отчёт |
+|---|---|
+| GET `/reports/occupancy` | `date_from`, `date_to` с часовым поясом, занятые подтверждёнными и завершёнными бронями часы и доля общего времени периода |
+| GET `/reports/room-bookings` | `date_from`, `date_to` с часовым поясом, число броней без отмен по времени начала |
+| GET `/reports/bookings` | Помесячная статистика статусов и отмен; `date_from`, `date_to` — первые дни месяцев |
+| GET `/reports/cash-flow` | Материализованный помесячный отчёт о списаниях и возвратах; `date_from`, `date_to` — первые дни месяцев |
+
+Верхняя граница периода исключительная. Для загрузки помещений при
+отсутствии дат используются ближайшие 168 часов; если указана только
+одна граница, вторая вычисляется через 168 часов. Денежный отчёт хранит
+результаты за текущий и пять предыдущих месяцев по состоянию последнего
+обновления. После изменения платежей владелец БД обновляет его командой:
+
+```bash
+docker compose exec -T db psql -U postgres -d coworking -c "REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_branch_cash_monthly;"
+```
+
 ### Применение миграций
 
 Миграции выполняются однократно в порядке их нумерации.
