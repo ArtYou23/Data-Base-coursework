@@ -10,10 +10,24 @@ cd Data-Base-coursework
 cp .env.example .env
 ```
 
-В файле `.env` необходимо указать собственный пароль:
+В файле `.env` необходимо указать пароли владельца БД и приложения:
 
 ```env
-POSTGRES_PASSWORD=your_password
+POSTGRES_PASSWORD=your_postgres_password
+APP_DB_PASSWORD=your_app_password
+```
+
+### Роли PostgreSQL
+
+| Роль | Назначение |
+|---|---|
+| `postgres` | Администрирование и инициализация БД |
+| `coworking_app` | Работа API с ограниченными правами |
+
+Проверка прав приложения:
+
+```bash
+python -m pytest tests/app/test_permissions.py -v
 ```
 
 Запуск контейнера:
