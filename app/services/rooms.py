@@ -53,6 +53,7 @@ def get_rooms(
     offset: int,
     starts_at: datetime | None = None,
     ends_at: datetime | None = None,
+    equipment_ids: list[int] | None = None,
 ):
     conditions = []
     params = []
@@ -80,6 +81,25 @@ def get_rooms(
     if status is not None:
         conditions.append(sql.SQL("status = %s"))
         params.append(status)
+
+    if equipment_ids:
+        conditions.append(
+            sql.SQL(
+                """
+                NOT EXISTS (
+                    SELECT 1
+                    FROM unnest(%s::bigint[]) AS required(equipment_id)
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM room_equipment AS re
+                        WHERE re.room_id = rooms.id
+                          AND re.equipment_id = required.equipment_id
+                    )
+                )
+                """
+            )
+        )
+        params.append(equipment_ids)
 
     if starts_at is not None and ends_at is not None:
         conditions.append(

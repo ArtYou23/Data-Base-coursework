@@ -1,9 +1,9 @@
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, status
+from pydantic import AwareDatetime, Field
 
-from pydantic import AwareDatetime
 from app.dependencies import BookingUser
 from app.schemas.rooms import (
     AvailableRoomResponse,
@@ -13,7 +13,6 @@ from app.schemas.rooms import (
     RoomResponse,
     RoomUpdate,
 )
-
 from app.services import rooms as room_service
 
 
@@ -83,6 +82,10 @@ def get_available_rooms(
     guest_count: int = Query(gt=0),
     branch_id: int | None = Query(default=None, gt=0),
     room_type_id: int | None = Query(default=None, gt=0),
+    equipment_ids: Annotated[
+        list[Annotated[int, Field(gt=0)]] | None,
+        Query(description="Все необходимые виды оборудования; параметр можно повторять"),
+    ] = None,
     price_max: Decimal | None = Query(default=None, ge=0),
     sort_by: Literal[
         "id",
@@ -113,6 +116,7 @@ def get_available_rooms(
         offset=offset,
         starts_at=starts_at,
         ends_at=ends_at,
+        equipment_ids=equipment_ids,
     )
 
     return [
