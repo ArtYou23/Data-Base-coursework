@@ -1,5 +1,5 @@
 from typing import Literal
-
+from app.schemas.errors import ErrorResponse
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import AwareDatetime
 
@@ -24,8 +24,11 @@ router = APIRouter(
     status_code=status.HTTP_201_CREATED,
     summary="Создать техническую блокировку",
     responses={
-        409: {"description": "Конфликт с бронью или обслуживанием"},
+    409: {
+        "model": ErrorResponse,
+        "description": "Конфликт с бронью или обслуживанием",
     },
+},
 )
 def create_maintenance_block(data: MaintenanceCreate):
     return maintenance_service.create_maintenance_block(data)
@@ -70,7 +73,14 @@ def get_maintenance_blocks(
     "/{block_id}",
     response_model=MaintenanceResponse,
     summary="Получить техническую блокировку по ID",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "Техническая блокировка не найдена",
+        },
+    },
 )
+
 def get_maintenance_block_by_id(block_id: int = Path(gt=0)):
     block = maintenance_service.get_maintenance_block_by_id(
         block_id
@@ -91,7 +101,14 @@ def get_maintenance_block_by_id(block_id: int = Path(gt=0)):
     response_model=MaintenanceResponse,
     summary="Изменить техническую блокировку",
     responses={
-        409: {"description": "Конфликт с бронью или обслуживанием"},
+        404: {
+            "model": ErrorResponse,
+            "description": "Техническая блокировка не найдена",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "Конфликт с бронью или обслуживанием",
+        },
     },
 )
 def update_maintenance_block(

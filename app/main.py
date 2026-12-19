@@ -1,5 +1,6 @@
 from fastapi import Depends, FastAPI
 from fastapi.responses import RedirectResponse
+from app.schemas.errors import ErrorResponse
 
 from app.database import get_connection
 from app.dependencies import (
@@ -24,53 +25,89 @@ app = FastAPI(
     title="Coworking API",
     description="Система управления бронированием коворкингов",
     version="1.0.0",
+    responses={
+        500: {
+            "model": ErrorResponse,
+            "description": "Внутренняя ошибка сервера",
+        },
+        503: {
+            "model": ErrorResponse,
+            "description": "База данных недоступна",
+        },
+    },
 )
 
 register_exception_handlers(app)
 
+protected_responses = {
+    401: {
+        "model": ErrorResponse,
+        "description": "Необходима авторизация",
+    },
+    403: {
+        "model": ErrorResponse,
+        "description": "Недостаточно прав",
+    },
+    422: {
+        "model": ErrorResponse,
+        "description": "Ошибка проверки входных данных",
+    },
+}
 
 catalog_dependencies = [Depends(require_catalog_access)]
+
 
 app.include_router(
     branches.router,
     dependencies=catalog_dependencies,
+    responses=protected_responses,
 )
 
 app.include_router(
     room_types.router,
     dependencies=catalog_dependencies,
+    responses=protected_responses,
 )
 
 app.include_router(
     equipment.router,
     dependencies=catalog_dependencies,
+    responses=protected_responses,
 )
 
 app.include_router(
     services.router,
     dependencies=catalog_dependencies,
+    responses=protected_responses,
 )
 
 app.include_router(
     rooms.router,
     dependencies=catalog_dependencies,
+    responses=protected_responses,
 )
 
 app.include_router(
     tariffs.router,
     dependencies=catalog_dependencies,
+    responses=protected_responses,
 )
 
 app.include_router(
     maintenance.router,
     dependencies=[Depends(require_client_or_admin)],
+    responses=protected_responses,
 )
 
-app.include_router(bookings.router)
+app.include_router(
+    bookings.router,
+    responses=protected_responses,
+)
 
 app.include_router(
     payments.router,
     dependencies=[Depends(require_client_or_admin)],
+    responses=protected_responses,
 )
 
 
