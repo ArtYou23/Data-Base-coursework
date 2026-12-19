@@ -1,11 +1,11 @@
 from fastapi import Depends, FastAPI
 from fastapi.responses import RedirectResponse
-from app.schemas.errors import ErrorResponse
 
 from app.database import get_connection
 from app.dependencies import (
     require_catalog_access,
     require_client_or_admin,
+    require_report_access,
 )
 from app.exceptions import register_exception_handlers
 from app.routers import (
@@ -14,11 +14,13 @@ from app.routers import (
     equipment,
     maintenance,
     payments,
+    reports,
     room_types,
     rooms,
     services,
     tariffs,
 )
+from app.schemas.errors import ErrorResponse
 
 
 app = FastAPI(
@@ -38,6 +40,7 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+
 
 protected_responses = {
     401: {
@@ -107,6 +110,12 @@ app.include_router(
 app.include_router(
     payments.router,
     dependencies=[Depends(require_client_or_admin)],
+    responses=protected_responses,
+)
+
+app.include_router(
+    reports.router,
+    dependencies=[Depends(require_report_access)],
     responses=protected_responses,
 )
 
