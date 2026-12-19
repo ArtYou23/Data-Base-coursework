@@ -1,4 +1,4 @@
-"""Load a generated JSONL dataset in batches using POSTGRES_* or the repo .env.
+"""Load generated JSONL in batches using the database owner's POSTGRES_* settings.
 
 Run from the repo root: python -m data.import_data path/to/load.jsonl
 """
@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 import psycopg
 
-from app.database import get_connection
+from data.database import get_admin_connection
 from data.generate import (
     BRANCH_COUNT,
     DURATIONS,
@@ -238,7 +238,7 @@ def import_file(path, batch_size):
         with TextIOWrapper(raw, encoding="utf-8") as source:
             count, seed, as_of = read_manifest(source)
             rate_change = datetime.combine(as_of - timedelta(days=90), time.min, MOSCOW)
-            with get_connection() as connection, connection.cursor() as cursor:
+            with get_admin_connection() as connection, connection.cursor() as cursor:
                 database = connection.info.dbname
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 2)", (tag,))
                 expected = {"branches": BRANCH_COUNT, "bookings": count}

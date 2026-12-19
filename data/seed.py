@@ -1,4 +1,7 @@
-"""Load the coursework demo dataset. Run from the repo root: python -m data.seed."""
+"""Load the coursework demo dataset using POSTGRES_USER and POSTGRES_PASSWORD.
+
+Run from the repo root: python -m data.seed.
+"""
 
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -6,7 +9,7 @@ from itertools import product
 from random import Random
 from typing import NamedTuple
 
-from app.database import get_connection
+from data.database import get_admin_connection
 
 
 DEMO_PREFIX = "Учебный набор — "
@@ -286,7 +289,7 @@ def seed_counts(cursor):
 
 
 def main():
-    with get_connection() as connection, connection.cursor() as cursor:
+    with get_admin_connection() as connection, connection.cursor() as cursor:
         database_name = connection.info.dbname
         cursor.execute(
             "SELECT pg_advisory_xact_lock(hashtext('data.seed.coursework'), 1)"
