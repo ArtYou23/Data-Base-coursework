@@ -8,6 +8,7 @@ from app.schemas.bookings import (
     BookingCreate,
     BookingResponse,
     BookingServiceResponse,
+    BookingUpdate,
 )
 from app.schemas.payments import PaymentResponse
 from app.services import bookings as service
@@ -169,4 +170,32 @@ def get_booking_payments(
     return payment_service.get_booking_payments(
         booking_id=booking_id,
         user_id=user["id"],
+    )
+
+@router.patch(
+    "/{booking_id}",
+    response_model=BookingResponse,
+    summary="Изменить интервал бронирования",
+    description=(
+        "Перенос неоплаченного бронирования с автоматическим "
+        "пересчётом стоимости. Доступно владельцу бронирования "
+        "и администратору."
+    ),
+    responses={
+        401: {"description": "Необходима авторизация"},
+        403: {"description": "Недостаточно прав"},
+        404: {"description": "Бронирование не найдено"},
+        409: {"description": "Конфликт бронирования"},
+        422: {"description": "Некорректный период аренды"},
+    },
+)
+def reschedule_booking(
+    data: BookingUpdate,
+    user: BookingUser,
+    booking_id: int = Path(gt=0),
+):
+    return service.reschedule_booking(
+        booking_id=booking_id,
+        data=data,
+        user=user,
     )
