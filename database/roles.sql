@@ -113,4 +113,13 @@ GRANT EXECUTE ON FUNCTION
     cancel_booking(BIGINT)
 TO coworking_app;
 
+-- Доступ приложения к изменению интервала бронирования
+REVOKE EXECUTE ON FUNCTION public.reschedule_booking(
+    BIGINT, TIMESTAMPTZ, TIMESTAMPTZ
+) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.reschedule_booking(
+    BIGINT, TIMESTAMPTZ, TIMESTAMPTZ
+) TO coworking_app;
+
 COMMIT;
