@@ -16,11 +16,15 @@ cp .env.example .env
 POSTGRES_PASSWORD=your_password
 ```
 
-Запуск контейнера:
+Запуск базы данных и API:
 
 ```bash
-docker compose up -d --wait db
+docker compose up -d --build --wait
 ```
+
+Compose запускает API после прохождения проверки готовности PostgreSQL.
+Swagger доступен по адресу `http://127.0.0.1:8000/docs`, а PostgreSQL —
+по адресу `127.0.0.1:5433` с хоста. Внутри Docker API использует `db:5432`.
 
 ### Применение миграций
 
@@ -49,10 +53,10 @@ docker compose exec -T db psql -U postgres -d coworking -v ON_ERROR_STOP=1 < dat
 
 ## Команды для работы над проектом
 
-Запуск и при необходимости пересоздание контейнера:
+Запуск и при необходимости пересборка контейнеров:
 
 ```bash
-docker compose up -d --wait db
+docker compose up -d --build --wait
 ```
 
 Остановка контейнера:
@@ -79,6 +83,9 @@ docker compose down -v
 
 Все команды выполняются из корневой директории проекта.
 
+При запуске через Docker Compose отдельное виртуальное окружение и ручной
+запуск Uvicorn не требуются. Следующие шаги описывают локальный запуск API.
+
 ### Первоначальная настройка
 
 Создание и активация виртуального окружения:
@@ -104,6 +111,7 @@ python -m pip install -r requirements.txt
 Перед запуском приложения убедитесь, что контейнер PostgreSQL запущен.
 
 ```bash
+docker compose stop api
 docker compose up -d --wait db
 source .venv/bin/activate
 python -m uvicorn app.main:app --reload
@@ -150,6 +158,15 @@ python -m uvicorn app.main:app --reload
 - `coworking_test` — база данных для автоматизированного тестирования.
 
 ### Запуск тестов
+
+В контейнере API:
+
+```bash
+docker compose up -d --build --wait
+docker compose exec -T api python -m pytest tests/app/ -v
+```
+
+Локально:
 
 ```bash
 docker compose up -d --wait db
