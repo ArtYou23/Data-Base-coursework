@@ -164,6 +164,7 @@ def test_application_cannot_create_tables(client):
         ),
         "confirm_booking_payment(bigint)",
         "cancel_booking(bigint)",
+        "reschedule_booking(bigint,timestamptz,timestamptz)",
     ],
 )
 def test_application_can_execute_business_functions(

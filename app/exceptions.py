@@ -83,13 +83,37 @@ DATABASE_BUSINESS_ERRORS = {
         409,
         "INVALID_PAYMENT_AMOUNT",
     ),
+    "Изменять можно только бронирования без начатой оплаты": (
+        409,
+        "BOOKING_RESCHEDULE_CONFLICT",
+    ),
+    "Не указано новое время бронирования": (
+        422,
+        "BOOKING_TIME_REQUIRED",
+    ),
+    "Тарифная ставка не найдена": (
+        409,
+        "TARIFF_RATE_NOT_FOUND",
+    ),
+    "Помещение изменилось, повторите операцию": (
+        409,
+        "BOOKING_CONCURRENT_UPDATE",
+    ),
 }
 
 async def database_exception_handler(
     request: Request,
     exc: psycopg.Error,
 ) -> JSONResponse:
-    if isinstance(exc, psycopg.errors.RaiseException):
+    if isinstance(
+        exc,
+        (
+            psycopg.errors.RaiseException,
+            psycopg.errors.NoDataFound,
+            psycopg.errors.InvalidParameterValue,
+            psycopg.errors.SerializationFailure,
+        ),
+    ):
         db_message = exc.diag.message_primary
 
         if db_message in DATABASE_BUSINESS_ERRORS:
