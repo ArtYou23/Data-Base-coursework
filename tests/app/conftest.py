@@ -7,13 +7,14 @@ from app.main import app
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from uuid import uuid4
 
 from app.database import get_connection
 from app.routers.bookings import get_current_user_id
 from app.services import bookings as booking_service
 from app.services import payments as payment_service
 
+from app.routers import rooms as room_router
+from app.services import rooms as room_service
 
 @pytest.fixture
 def client(monkeypatch):
@@ -112,6 +113,18 @@ def booking_connection(client, monkeypatch, created_room):
 
             monkeypatch.setattr(
                 payment_service,
+                "get_connection",
+                test_connection,
+            )
+
+            monkeypatch.setattr(
+                room_service,
+                "get_connection",
+                test_connection,
+            )
+
+            monkeypatch.setattr(
+                room_router,
                 "get_connection",
                 test_connection,
             )

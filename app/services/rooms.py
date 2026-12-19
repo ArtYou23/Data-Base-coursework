@@ -1,5 +1,5 @@
 from decimal import Decimal
-
+from datetime import datetime
 from psycopg import sql
 
 from app.database import get_connection
@@ -40,7 +40,6 @@ def update_room(room_id: int, room: RoomUpdate):
 def delete_room(room_id: int):
     return room_service.delete(room_id)
 
-
 def get_rooms(
     name: str | None,
     branch_id: int | None,
@@ -52,6 +51,8 @@ def get_rooms(
     order: str,
     limit: int,
     offset: int,
+    starts_at: datetime | None = None,
+    ends_at: datetime | None = None,
 ):
     conditions = []
     params = []
@@ -80,6 +81,38 @@ def get_rooms(
         conditions.append(sql.SQL("status = %s"))
         params.append(status)
 
+    if starts_at is not None and ends_at is not None:
+        conditions.append(
+            sql.SQL(
+                """
+                NOT EXISTS (
+                    SELECT 1
+                    FROM bookings AS b
+                    WHERE b.room_id = rooms.id
+                      AND b.status <> 'cancelled'
+                      AND b.starts_at < %s
+                      AND b.ends_at > %s
+                )
+                """
+            )
+        )
+        params.extend([ends_at, starts_at])
+
+        conditions.append(
+            sql.SQL(
+                """
+                NOT EXISTS (
+                    SELECT 1
+                    FROM maintenance_blocks AS mb
+                    WHERE mb.room_id = rooms.id
+                      AND mb.starts_at < %s
+                      AND mb.ends_at > %s
+                )
+                """
+            )
+        )
+        params.extend([ends_at, starts_at])
+
     where_clause = sql.SQL("")
 
     if conditions:
@@ -89,7 +122,8 @@ def get_rooms(
 
     direction = sql.SQL("ASC") if order == "asc" else sql.SQL("DESC")
 
-    query = sql.SQL("""
+    query = sql.SQL(
+        """
         SELECT
             id,
             branch_id,
@@ -101,8 +135,9 @@ def get_rooms(
         FROM rooms
         {}
         ORDER BY {} {}, id ASC
-        LIMIT %s OFFSET %s;
-    """).format(
+        LIMIT %s OFFSET %s
+        """
+    ).format(
         where_clause,
         sql.Identifier(sort_by),
         direction,
@@ -112,6 +147,7 @@ def get_rooms(
 
     with get_connection() as conn:
         return conn.execute(query, params).fetchall()
+
 
 def get_room_equipment(room_id: int):
     query = """

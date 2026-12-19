@@ -1,6 +1,7 @@
 from decimal import Decimal
 from typing import Literal
 
+from pydantic import AwareDatetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -81,3 +82,7 @@ class RoomEquipmentResponse(BaseModel):
     name: str
     unit: str
     quantity: int
+
+class AvailableRoomResponse(RoomResponse):
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
