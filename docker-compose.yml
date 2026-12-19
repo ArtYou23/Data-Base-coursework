@@ -1,5 +1,5 @@
 # PostgreSQL и API коворкинга.
-# Задайте POSTGRES_PASSWORD и APP_DB_PASSWORD в файле .env.
+# Задайте POSTGRES_PASSWORD, APP_DB_PASSWORD и JWT_SECRET_KEY в .env.
 services:
   db:
     image: postgres:16
@@ -77,6 +77,8 @@ services:
       POSTGRES_PORT: "5432"
       APP_DB_USER: "${APP_DB_USER:-coworking_app}"
       APP_DB_PASSWORD: "${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}"
+      JWT_ACCESS_TOKEN_EXPIRE_MINUTES: "${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-30}"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

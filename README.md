@@ -10,12 +10,17 @@ cd Data-Base-coursework
 cp .env.example .env
 ```
 
-В файле `.env` необходимо указать пароли владельца БД и приложения:
+В файле `.env` необходимо указать пароли владельца БД, приложения и JWT-ключ:
 
 ```env
 POSTGRES_PASSWORD=your_postgres_password
 APP_DB_PASSWORD=your_app_password
+JWT_SECRET_KEY=your_generated_secret
+JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
+
+Секрет JWT должен содержать не менее 32 байт. Его можно создать командой
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ### Роли PostgreSQL
 
@@ -40,6 +45,7 @@ Compose запускает API после прохождения проверк�
 Swagger доступен по адресу `http://127.0.0.1:8000/docs`, а PostgreSQL —
 по адресу `127.0.0.1:5433` с хоста. Внутри Docker API использует `db:5432`.
 API подключается с учётными данными `APP_DB_USER` и `APP_DB_PASSWORD`.
+Параметры JWT передаются из `.env` в API и тестовый контейнер.
 Пароль владельца передаётся PostgreSQL и отдельному тестовому контейнеру.
 
 ### Аналитические отчёты
