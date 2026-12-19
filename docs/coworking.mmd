@@ -1,0 +1,131 @@
+---
+config:
+  theme: base
+  themeVariables:
+    primaryColor: "#ffffff"
+    primaryBorderColor: "#293747"
+    primaryTextColor: "#101820"
+    lineColor: "#263442"
+    background: "#ffffff"
+    tertiaryColor: "#eef2f6"
+  layout: elk
+  er:
+    fontSize: 15
+    minEntityWidth: 140
+---
+erDiagram
+    direction LR
+    branches ||..o{ rooms : contains
+    room_types ||..o{ rooms : classifies
+    rooms ||--o{ room_equipment : has
+    equipment ||--o{ room_equipment : assigned
+    rooms ||..o{ maintenance_blocks : blocked
+    rooms ||..o{ bookings : reserved
+    users ||..o{ bookings : makes
+    tariffs ||..o{ tariff_rates : defines
+    tariff_rates ||..o{ bookings : applied
+    bookings ||--o{ booking_services : includes
+    services ||--o{ booking_services : selected
+    bookings ||..o{ payments : paid
+
+    branches {
+        bigint id PK
+        varchar(120) name "UQ (name, address)"
+        varchar(255) address
+        varchar(64) time_zone
+    }
+    room_types {
+        bigint id PK
+        varchar(80) name UK
+        text description
+    }
+    rooms {
+        bigint id PK
+        bigint branch_id FK "UQ (branch_id, name)"
+        bigint room_type_id FK
+        varchar(100) name
+        integer capacity
+        numeric(10,2) base_hourly_price
+        varchar(20) status
+    }
+    equipment {
+        bigint id PK
+        varchar(100) name UK
+        varchar(20) unit
+    }
+    room_equipment {
+        bigint room_id PK, FK
+        bigint equipment_id PK, FK
+        integer quantity
+    }
+    maintenance_blocks {
+        bigint id PK
+        bigint room_id FK
+        timestamptz starts_at
+        timestamptz ends_at
+        varchar(255) reason
+    }
+    users {
+        bigint id PK
+        varchar(150) full_name
+        varchar(255) email UK
+        varchar(255) password_hash
+        varchar(20) role
+        boolean is_active
+        timestamptz created_at
+    }
+    tariffs {
+        bigint id PK
+        varchar(100) name UK
+        integer min_duration_minutes
+        boolean is_active
+    }
+    tariff_rates {
+        bigint id PK
+        bigint tariff_id FK
+        timestamptz valid_from
+        timestamptz valid_until
+        numeric(8,3) price_multiplier
+    }
+    bookings {
+        bigint id PK
+        bigint user_id FK
+        bigint room_id FK
+        bigint tariff_rate_id FK
+        timestamptz starts_at
+        timestamptz ends_at
+        integer guest_count
+        varchar(20) status
+        numeric(10,2) base_hourly_price_at_booking
+        numeric(12,2) total_amount
+        timestamptz created_at
+    }
+    services {
+        bigint id PK
+        varchar(120) name UK
+        numeric(10,2) base_price
+        boolean is_active
+    }
+    booking_services {
+        bigint booking_id PK, FK
+        bigint service_id PK, FK
+        integer quantity
+        numeric(10,2) unit_price_at_booking
+    }
+    payments {
+        bigint id PK
+        bigint booking_id FK
+        numeric(12,2) amount
+        varchar(20) operation_type
+        varchar(20) status
+        timestamptz created_at
+    }
+    audit_log {
+        bigint id PK
+        varchar(63) table_name
+        bigint record_id
+        varchar(6) operation
+        jsonb old_data
+        jsonb new_data
+        timestamptz changed_at
+    }
