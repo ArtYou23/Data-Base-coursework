@@ -1,5 +1,5 @@
 # PostgreSQL и API коворкинга.
-# Задайте POSTGRES_PASSWORD в файле .env рядом с docker-compose.yml.
+# Задайте POSTGRES_PASSWORD и APP_DB_PASSWORD в файле .env.
 services:
   db:
     image: postgres:16
@@ -7,6 +7,7 @@ services:
       POSTGRES_DB: coworking
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}"
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
@@ -29,6 +30,36 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./database
+        target: /opt/database
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/init_functions.sql
+        target: /docker-entrypoint-initdb.d/04_init_functions.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/init_roles.sql
+        target: /docker-entrypoint-initdb.d/05_init_roles.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./analytics
+        target: /opt/analytics
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/init_analytics.sql
+        target: /docker-entrypoint-initdb.d/06_init_analytics.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "coworking"]
       interval: 3s
@@ -37,15 +68,15 @@ services:
       start_period: 10s
 
   api:
-    build:
+    build: &api-build
       context: .
       dockerfile: Dockerfile
-    environment:
+    environment: &api-environment
       POSTGRES_DB: coworking
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
+      APP_DB_USER: "${APP_DB_USER:-coworking_app}"
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -57,6 +88,19 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+
+  tests:
+    profiles: ["test"]
+    build: *api-build
+    environment:
+      <<: *api-environment
+      POSTGRES_DB: coworking_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "pytest", "-q", "tests/app/"]
 
 volumes:
   coworking_pgdata:

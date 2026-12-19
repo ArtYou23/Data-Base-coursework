@@ -3,7 +3,18 @@ from fastapi.responses import RedirectResponse
 
 from app.database import get_connection
 from app.exceptions import register_exception_handlers
-from app.routers import branches
+from app.routers import (
+    bookings,
+    branches,
+    equipment,
+    maintenance,
+    payments,
+    reports,
+    room_types,
+    rooms,
+    services,
+    tariffs,
+)
 
 
 app = FastAPI(
@@ -15,6 +26,15 @@ app = FastAPI(
 register_exception_handlers(app)
 
 app.include_router(branches.router)
+app.include_router(room_types.router)
+app.include_router(equipment.router)
+app.include_router(services.router)
+app.include_router(rooms.router)
+app.include_router(tariffs.router)
+app.include_router(maintenance.router)
+app.include_router(bookings.router)
+app.include_router(payments.router)
+app.include_router(reports.router)
 
 @app.get("/", include_in_schema=False)
 def root():
