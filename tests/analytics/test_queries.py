@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.database import get_connection
+from data.database import get_admin_connection
 
 
 QUERIES_FILE = Path(__file__).resolve().parents[2] / "analytics" / "queries.sql"
@@ -129,7 +129,14 @@ class Scenario:
         )
 
     def report(self, number):
-        rows = self.connection.execute(self.queries[number]).fetchall()
+        # Use the fixture's transaction so the application role can see
+        # uncommitted test data. Restore the owner's role before fixture writes.
+        with self.connection.transaction():
+            self.connection.execute("SET LOCAL ROLE coworking_app")
+            role = self.connection.execute("SELECT current_user AS role").fetchone()
+            assert role["role"] == "coworking_app"
+            rows = self.connection.execute(self.queries[number]).fetchall()
+            self.connection.execute("RESET ROLE")
         return [row for row in rows if row["branch"] == self.branch]
 
 
@@ -137,7 +144,7 @@ class Scenario:
 def scenario(analytics_queries):
     # The transaction rolls back even when an assertion fails. Explicit negative
     # IDs are reserved for the fixture rows; audit triggers still run normally.
-    with closing(get_connection()) as connection:
+    with closing(get_admin_connection("coworking_test")) as connection:
         with connection.transaction(force_rollback=True):
             yield Scenario(connection, analytics_queries)
 
