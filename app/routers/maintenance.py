@@ -1,6 +1,6 @@
 from typing import Literal
-
-from fastapi import APIRouter, HTTPException, Path, Query, status
+from app.schemas.errors import ErrorResponse
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import AwareDatetime
 
 from app.schemas.maintenance import (
@@ -9,7 +9,7 @@ from app.schemas.maintenance import (
     MaintenanceUpdate,
 )
 from app.services import maintenance as maintenance_service
-
+from app.dependencies import require_admin
 
 router = APIRouter(
     prefix="/maintenance-blocks",
@@ -19,12 +19,16 @@ router = APIRouter(
 
 @router.post(
     "",
+    dependencies=[Depends(require_admin)],
     response_model=MaintenanceResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Создать техническую блокировку",
     responses={
-        409: {"description": "Конфликт с бронью или обслуживанием"},
+    409: {
+        "model": ErrorResponse,
+        "description": "Конфликт с бронью или обслуживанием",
     },
+},
 )
 def create_maintenance_block(data: MaintenanceCreate):
     return maintenance_service.create_maintenance_block(data)
@@ -69,7 +73,14 @@ def get_maintenance_blocks(
     "/{block_id}",
     response_model=MaintenanceResponse,
     summary="Получить техническую блокировку по ID",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "Техническая блокировка не найдена",
+        },
+    },
 )
+
 def get_maintenance_block_by_id(block_id: int = Path(gt=0)):
     block = maintenance_service.get_maintenance_block_by_id(
         block_id
@@ -86,10 +97,18 @@ def get_maintenance_block_by_id(block_id: int = Path(gt=0)):
 
 @router.patch(
     "/{block_id}",
+    dependencies=[Depends(require_admin)],
     response_model=MaintenanceResponse,
     summary="Изменить техническую блокировку",
     responses={
-        409: {"description": "Конфликт с бронью или обслуживанием"},
+        404: {
+            "model": ErrorResponse,
+            "description": "Техническая блокировка не найдена",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "Конфликт с бронью или обслуживанием",
+        },
     },
 )
 def update_maintenance_block(

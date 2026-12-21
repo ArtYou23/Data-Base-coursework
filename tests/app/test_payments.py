@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from app.main import app
-from app.routers.bookings import get_current_user_id
+from app.dependencies import get_current_user_id
 
 @pytest.fixture
 def paid_booking(created_booking, admin_client):

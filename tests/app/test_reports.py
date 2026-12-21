@@ -160,7 +160,7 @@ def month_params(data):
         "branch_id": data["branch_id"],
     }
 
-
+@pytest.mark.usefixtures("catalog_admin_access")
 def test_occupancy_clips_intervals_and_keeps_empty_rooms(client, report_data):
     response = client.get("/reports/occupancy", params=period_params(report_data))
     assert response.status_code == 200, response.text
@@ -178,7 +178,7 @@ def test_occupancy_clips_intervals_and_keeps_empty_rooms(client, report_data):
     assert Decimal(empty["booked_hours"]) == 0
     assert Decimal(empty["occupancy_pct"]) == 0
 
-
+@pytest.mark.usefixtures("catalog_admin_access")
 def test_occupancy_filters_branch_and_supports_default_period(client, report_data):
     params = period_params(report_data)
     params["branch_id"] = report_data["other_branch_id"]
@@ -207,7 +207,7 @@ def test_occupancy_filters_branch_and_supports_default_period(client, report_dat
     assert response.status_code == 200, response.text
     assert all(Decimal(row["period_hours"]) == 168 for row in response.json())
 
-
+@pytest.mark.usefixtures("catalog_admin_access")
 def test_room_bookings_all_time_and_period(client, report_data):
     response = client.get("/reports/room-bookings", params={"branch_id": report_data["branch_id"]})
     assert response.status_code == 200, response.text
@@ -225,7 +225,7 @@ def test_room_bookings_all_time_and_period(client, report_data):
         report_data["inactive_room_id"]: 0,
     }
 
-
+@pytest.mark.usefixtures("catalog_admin_access")
 def test_monthly_bookings_filters_by_month_and_branch(client, report_data):
     response = client.get("/reports/bookings", params=month_params(report_data))
     assert response.status_code == 200, response.text
@@ -240,7 +240,7 @@ def test_monthly_bookings_filters_by_month_and_branch(client, report_data):
     assert row["cancelled_bookings"] == 1
     assert Decimal(row["cancellation_pct"]) == 20
 
-
+@pytest.mark.usefixtures("catalog_admin_access")
 def test_cash_flow_excludes_failed_payments_and_subtracts_refunds(client, report_data):
     response = client.get("/reports/cash-flow", params=month_params(report_data))
     assert response.status_code == 200, response.text
@@ -254,7 +254,7 @@ def test_cash_flow_excludes_failed_payments_and_subtracts_refunds(client, report
     assert Decimal(row["net_cash_to_date"]) == 500
     assert Decimal(row["change_vs_previous_month"]) == 500
 
-
+@pytest.mark.usefixtures("catalog_admin_access")
 @pytest.mark.parametrize(
     "path, params",
     [
@@ -275,7 +275,7 @@ def test_cash_flow_excludes_failed_payments_and_subtracts_refunds(client, report
 def test_report_filter_validation(client, path, params):
     assert client.get(path, params=params).status_code == 422
 
-
+@pytest.mark.usefixtures("catalog_admin_access")
 def test_unknown_branch_returns_empty_results(client):
     response = client.get("/reports/occupancy", params={"branch_id": 999999999999})
     assert response.status_code == 200
@@ -306,3 +306,54 @@ def test_swagger_contains_reports_and_query_filters(client):
         assert {p["name"] for p in operation["parameters"]} == {
             "branch_id", "date_from", "date_to",
         }
+
+REPORT_ENDPOINTS = [
+    "/reports/occupancy",
+    "/reports/room-bookings",
+    "/reports/bookings",
+    "/reports/cash-flow",
+]
+
+
+@pytest.mark.parametrize("endpoint", REPORT_ENDPOINTS)
+def test_unauthorized_cannot_access_reports(
+    client,
+    endpoint,
+):
+    response = client.get(endpoint)
+
+    assert response.status_code == 401, response.text
+    assert response.json()["code"] == "UNAUTHORIZED"
+
+
+@pytest.mark.parametrize("endpoint", REPORT_ENDPOINTS)
+def test_client_cannot_access_reports(
+    authorized_client,
+    endpoint,
+):
+    response = authorized_client.get(endpoint)
+
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "FORBIDDEN"
+
+
+@pytest.mark.parametrize("endpoint", REPORT_ENDPOINTS)
+def test_manager_can_access_reports(
+    manager_client,
+    endpoint,
+):
+    response = manager_client.get(endpoint)
+
+    assert response.status_code == 200, response.text
+    assert isinstance(response.json(), list)
+
+
+@pytest.mark.parametrize("endpoint", REPORT_ENDPOINTS)
+def test_admin_can_access_reports(
+    admin_client,
+    endpoint,
+):
+    response = admin_client.get(endpoint)
+
+    assert response.status_code == 200, response.text
+    assert isinstance(response.json(), list)

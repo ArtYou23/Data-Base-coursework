@@ -1,11 +1,10 @@
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, status
+from pydantic import AwareDatetime, Field
 
-from pydantic import AwareDatetime
-from app.database import get_connection
-from app.routers.bookings import CurrentUserId
+from app.dependencies import BookingUser
 from app.schemas.rooms import (
     AvailableRoomResponse,
     RoomCreate,
@@ -14,7 +13,6 @@ from app.schemas.rooms import (
     RoomResponse,
     RoomUpdate,
 )
-
 from app.services import rooms as room_service
 
 
@@ -78,12 +76,16 @@ def get_rooms(
     summary="Поиск свободных помещений",
 )
 def get_available_rooms(
-    user_id: CurrentUserId,
+    user: BookingUser,
     starts_at: AwareDatetime,
     ends_at: AwareDatetime,
     guest_count: int = Query(gt=0),
     branch_id: int | None = Query(default=None, gt=0),
     room_type_id: int | None = Query(default=None, gt=0),
+    equipment_ids: Annotated[
+        list[Annotated[int, Field(gt=0)]] | None,
+        Query(description="Все необходимые виды оборудования; параметр можно повторять"),
+    ] = None,
     price_max: Decimal | None = Query(default=None, ge=0),
     sort_by: Literal[
         "id",
@@ -101,22 +103,6 @@ def get_available_rooms(
             detail="Время окончания должно быть позже времени начала",
         )
 
-    with get_connection() as connection:
-        user = connection.execute(
-            """
-            SELECT role
-            FROM users
-            WHERE id = %s AND is_active = TRUE
-            """,
-            (user_id,),
-        ).fetchone()
-
-    if user is None or user["role"] not in {"client", "admin"}:
-        raise HTTPException(
-            status_code=403,
-            detail="Недостаточно прав",
-        )
-
     rooms = room_service.get_rooms(
         name=None,
         branch_id=branch_id,
@@ -130,6 +116,7 @@ def get_available_rooms(
         offset=offset,
         starts_at=starts_at,
         ends_at=ends_at,
+        equipment_ids=equipment_ids,
     )
 
     return [

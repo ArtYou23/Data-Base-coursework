@@ -1,8 +1,9 @@
+from app.dependencies import AdminId, CurrentUserId
 from typing import Literal
 
 from fastapi import APIRouter, Path, Query, status
 
-from app.routers.bookings import CurrentUserId
+from app.dependencies import CurrentUserId
 from app.schemas.payments import PaymentCreate, PaymentResponse
 from app.services import payments as service
 
@@ -21,7 +22,7 @@ router = APIRouter(
 )
 def confirm_payment(
     data: PaymentCreate,
-    user_id: CurrentUserId,
+    user_id: AdminId,
 ):
     return service.confirm_payment(
         booking_id=data.booking_id,

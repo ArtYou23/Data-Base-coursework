@@ -5,7 +5,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from app.database import get_connection
-from app.schemas.bookings import BookingCreate
+from app.schemas.bookings import BookingCreate, BookingUpdate
 
 def create_booking(data: BookingCreate, user_id: int):
     services = [
@@ -208,3 +208,68 @@ def get_booking_services(booking_id: int):
             """,
             (booking_id,),
         ).fetchall()
+
+def reschedule_booking(
+    booking_id: int,
+    data: BookingUpdate,
+    user: dict,
+):
+    with get_connection() as connection:
+        booking = connection.execute(
+            """
+            SELECT id, user_id
+            FROM bookings
+            WHERE id = %s
+            """,
+            (booking_id,),
+        ).fetchone()
+
+        if booking is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Бронирование не найдено",
+            )
+
+        if (
+            user["role"] != "admin"
+            and booking["user_id"] != user["id"]
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Нет доступа к изменению бронирования",
+            )
+
+        connection.execute(
+            """
+            SELECT public.reschedule_booking(
+                %s::bigint,
+                %s::timestamptz,
+                %s::timestamptz
+            )
+            """,
+            (
+                booking_id,
+                data.starts_at,
+                data.ends_at,
+            ),
+        )
+
+        return connection.execute(
+            """
+            SELECT
+                id,
+                user_id,
+                room_id,
+                tariff_rate_id,
+                starts_at,
+                ends_at,
+                guest_count,
+                status,
+                base_hourly_price_at_booking,
+                total_amount,
+                created_at
+            FROM bookings
+            WHERE id = %s
+            """,
+            (booking_id,),
+        ).fetchone()

@@ -1,24 +1,21 @@
-import pytest
-from fastapi.testclient import TestClient
-from contextlib import ExitStack
-from uuid import uuid4
-
-from app.main import app
-from contextlib import contextmanager
+import os
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-
-from app.routers.bookings import get_current_user_id
-from app.services import bookings as booking_service
-from app.services import payments as payment_service
-
-from app.routers import rooms as room_router
-from app.services import rooms as room_service
-
-import os
+from uuid import uuid4
 
 import psycopg
+import pytest
+from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
+
+from app.services import users as user_service
+from app.dependencies import get_current_user_id
+from app.main import app
+from app.services import bookings as booking_service
+from app.services import maintenance as maintenance_service
+from app.services import payments as payment_service
+from app.services import rooms as room_service
 
 def get_test_admin_connection():
     return psycopg.connect(
@@ -39,11 +36,74 @@ def client(monkeypatch):
         yield test_client
 
 @pytest.fixture
-def room_dependencies(client):
+def catalog_admin(client):
+    with get_test_admin_connection() as connection:
+        user = connection.execute(
+            """
+            INSERT INTO users (
+                full_name,
+                email,
+                password_hash,
+                role
+            )
+            VALUES (%s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                "Администратор справочников",
+                f"catalog-admin-{uuid4().hex}@example.com",
+                "test_password_hash",
+                "admin",
+            ),
+        ).fetchone()
+
+    try:
+        yield user["id"]
+    finally:
+        with get_test_admin_connection() as connection:
+            connection.execute(
+                "DELETE FROM users WHERE id = %s",
+                (user["id"],),
+            )
+
+
+@pytest.fixture
+def catalog_admin_access(catalog_admin):
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(
+            app.dependency_overrides,
+            get_current_user_id,
+            lambda: catalog_admin,
+        )
+
+        yield
+
+
+@pytest.fixture
+def catalog_request(client, catalog_admin):
+    def request(method: str, url: str, **kwargs):
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setitem(
+                app.dependency_overrides,
+                get_current_user_id,
+                lambda: catalog_admin,
+            )
+
+            return client.request(
+                method,
+                url,
+                **kwargs,
+            )
+
+    return request
+
+@pytest.fixture
+def room_dependencies(catalog_request):
     suffix = uuid4().hex[:8]
 
     with ExitStack() as stack:
-        branch = client.post(
+        branch = catalog_request(
+            "POST",
             "/branches",
             json={
                 "name": f"Филиал {suffix}",
@@ -52,22 +112,34 @@ def room_dependencies(client):
             },
         )
 
-        assert branch.status_code == 201
+        assert branch.status_code == 201, branch.text
 
         branch_id = branch.json()["id"]
-        stack.callback(client.delete, f"/branches/{branch_id}")
 
-        room_type = client.post(
+        stack.callback(
+            catalog_request,
+            "DELETE",
+            f"/branches/{branch_id}",
+        )
+
+        room_type = catalog_request(
+            "POST",
             "/room-types",
             json={"name": f"Тип {suffix}"},
         )
 
-        assert room_type.status_code == 201
+        assert room_type.status_code == 201, room_type.text
 
         room_type_id = room_type.json()["id"]
-        stack.callback(client.delete, f"/room-types/{room_type_id}")
 
-        equipment = client.post(
+        stack.callback(
+            catalog_request,
+            "DELETE",
+            f"/room-types/{room_type_id}",
+        )
+
+        equipment = catalog_request(
+            "POST",
             "/equipment",
             json={
                 "name": f"Проектор {suffix}",
@@ -75,17 +147,21 @@ def room_dependencies(client):
             },
         )
 
-        assert equipment.status_code == 201
+        assert equipment.status_code == 201, equipment.text
 
         equipment_id = equipment.json()["id"]
-        stack.callback(client.delete, f"/equipment/{equipment_id}")
+
+        stack.callback(
+            catalog_request,
+            "DELETE",
+            f"/equipment/{equipment_id}",
+        )
 
         yield {
             "branch_id": branch_id,
             "room_type_id": room_type_id,
             "equipment_id": equipment_id,
         }
-
 
 @pytest.fixture
 def room_data(room_dependencies):
@@ -97,21 +173,29 @@ def room_data(room_dependencies):
         "base_hourly_price": "1500.00",
     }
 
-
 @pytest.fixture
-def created_room(client, room_data):
-    response = client.post("/rooms", json=room_data)
+def created_room(catalog_request, room_data):
+    response = catalog_request(
+        "POST",
+        "/rooms",
+        json=room_data,
+    )
 
-    assert response.status_code == 201
+    assert response.status_code == 201, response.text
 
     room = response.json()
 
     yield room
 
-    client.delete(f"/rooms/{room['id']}")
+    response = catalog_request(
+        "DELETE",
+        f"/rooms/{room['id']}",
+    )
+
+    assert response.status_code in {200, 204, 404}, response.text
 
 @pytest.fixture
-def booking_connection(client, monkeypatch, created_room):
+def booking_connection(client, created_room):
     with get_test_admin_connection() as connection:
         with connection.transaction(force_rollback=True):
 
@@ -126,31 +210,21 @@ def booking_connection(client, monkeypatch, created_room):
 
                     connection.execute("RESET ROLE")
 
-            monkeypatch.setattr(
-                booking_service,
-                "get_connection",
-                test_connection,
-            )
+            with pytest.MonkeyPatch.context() as patch:
+                for module in (
+                    booking_service,
+                    payment_service,
+                    room_service,
+                    maintenance_service,
+                    user_service,
+                ):
+                    patch.setattr(
+                        module,
+                        "get_connection",
+                        test_connection,
+                    )
 
-            monkeypatch.setattr(
-                payment_service,
-                "get_connection",
-                test_connection,
-            )
-
-            monkeypatch.setattr(
-                room_service,
-                "get_connection",
-                test_connection,
-            )
-
-            monkeypatch.setattr(
-                room_router,
-                "get_connection",
-                test_connection,
-            )
-
-            yield connection
+                yield connection
 
 @pytest.fixture
 def booking_dependencies(
@@ -251,16 +325,20 @@ def booking_dependencies(
 
 
 @pytest.fixture
-def authorized_client(client, booking_dependencies):
+def authorized_client(
+    client,
+    booking_dependencies,
+    monkeypatch,
+):
     user_id = booking_dependencies["user_id"]
 
-    app.dependency_overrides[get_current_user_id] = lambda: user_id
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user_id,
+        lambda: user_id,
+    )
 
-    try:
-        yield client
-    finally:
-        app.dependency_overrides.pop(get_current_user_id, None)
-
+    yield client
 
 @pytest.fixture
 def booking_data(booking_dependencies):
@@ -324,21 +402,51 @@ def admin_user(booking_connection):
 
 
 @pytest.fixture
-def admin_client(authorized_client, admin_user):
-    previous_override = app.dependency_overrides.get(
-        get_current_user_id
+def admin_client(
+    authorized_client,
+    admin_user,
+    monkeypatch,
+):
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user_id,
+        lambda: admin_user["id"],
     )
 
-    app.dependency_overrides[get_current_user_id] = (
-        lambda: admin_user["id"]
+    yield authorized_client
+
+@pytest.fixture
+def manager_user(booking_connection):
+    return booking_connection.execute(
+        """
+        INSERT INTO users (
+            full_name,
+            email,
+            password_hash,
+            role
+        )
+        VALUES (%s, %s, %s, %s)
+        RETURNING id, role
+        """,
+        (
+            "Тестовый руководитель",
+            f"manager-{uuid4().hex}@example.com",
+            "test_password_hash",
+            "manager",
+        ),
+    ).fetchone()
+
+
+@pytest.fixture
+def manager_client(
+    client,
+    manager_user,
+    monkeypatch,
+):
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user_id,
+        lambda: manager_user["id"],
     )
 
-    try:
-        yield authorized_client
-    finally:
-        if previous_override is None:
-            app.dependency_overrides.pop(get_current_user_id, None)
-        else:
-            app.dependency_overrides[get_current_user_id] = (
-                previous_override
-            )
+    yield client

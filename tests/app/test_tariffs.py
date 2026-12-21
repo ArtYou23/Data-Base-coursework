@@ -6,6 +6,7 @@ import pytest
 
 from app.database import get_connection
 
+pytestmark = pytest.mark.usefixtures("catalog_admin_access")
 
 @pytest.fixture
 def created_tariff(client):

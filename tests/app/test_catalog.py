@@ -2,6 +2,7 @@ from uuid import uuid4
 
 import pytest
 
+pytestmark = pytest.mark.usefixtures("catalog_admin_access")
 
 @pytest.mark.parametrize(
     "endpoint, data, update_data",

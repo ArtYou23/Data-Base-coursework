@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.coverage
+.coverage.*
+.idea
+.vscode
+**/*.log
+**/*.dump
+**/*.backup
+**/*.jsonl

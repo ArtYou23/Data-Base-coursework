@@ -62,3 +62,27 @@ class BookingServiceResponse(BaseModel):
     service_id: int
     quantity: int
     unit_price_at_booking: Decimal
+
+class BookingUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def validate_period(self) -> Self:
+        if self.starts_at is None and self.ends_at is None:
+            raise ValueError(
+                "Необходимо указать новое время бронирования"
+            )
+
+        if (
+            self.starts_at is not None
+            and self.ends_at is not None
+            and self.starts_at >= self.ends_at
+        ):
+            raise ValueError(
+                "Время окончания должно быть позже времени начала"
+            )
+
+        return self

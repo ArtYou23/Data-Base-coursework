@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from app.main import app
-from app.routers.bookings import get_current_user_id
+from app.dependencies import get_current_user_id
 
 
 
@@ -262,9 +262,32 @@ def test_unauthorized_booking(client):
 def test_access_to_another_users_booking(
     authorized_client,
     created_booking,
+    booking_connection,
+    monkeypatch,
 ):
-    app.dependency_overrides[get_current_user_id] = (
-        lambda: created_booking["user_id"] + 1
+    other_user = booking_connection.execute(
+        """
+        INSERT INTO users (
+            full_name,
+            email,
+            password_hash,
+            role
+        )
+        VALUES (%s, %s, %s, %s)
+        RETURNING id
+        """,
+        (
+            "Другой тестовый клиент",
+            f"other-booking-{created_booking['id']}@example.com",
+            "test_password_hash",
+            "client",
+        ),
+    ).fetchone()
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user_id,
+        lambda: other_user["id"],
     )
 
     response = authorized_client.get(
@@ -272,3 +295,4 @@ def test_access_to_another_users_booking(
     )
 
     assert response.status_code == 403
+    assert response.json()["code"] == "FORBIDDEN"

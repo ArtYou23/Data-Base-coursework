@@ -19,17 +19,8 @@ def block_data(created_room):
 
 
 @pytest.fixture
-def maintenance_data(block_data):
-    yield block_data
-
-    with get_connection() as conn:
-        if conn.info.dbname != "coworking_test":
-            raise RuntimeError("Ожидалось подключение к тестовой БД")
-
-        conn.execute(
-            "DELETE FROM maintenance_blocks WHERE room_id = %s",
-            (block_data["room_id"],),
-        )
+def maintenance_data(block_data, admin_client):
+    return block_data
 
 
 def test_create_maintenance(client, maintenance_data):
@@ -178,3 +169,63 @@ def test_maintenance_trigger_installed(client):
         result = conn.execute(query).fetchone()
 
     assert result["installed"] is True
+
+def test_unauthorized_create_maintenance(client, block_data):
+    response = client.post(
+        "/maintenance-blocks",
+        json=block_data,
+    )
+
+    assert response.status_code == 401
+
+
+def test_client_cannot_create_maintenance(
+    authorized_client,
+    block_data,
+):
+    response = authorized_client.post(
+        "/maintenance-blocks",
+        json=block_data,
+    )
+
+    assert response.status_code == 403
+
+
+def test_unauthorized_update_maintenance(client):
+    response = client.patch(
+        "/maintenance-blocks/1",
+        json={"reason": "Изменение причины"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_client_cannot_update_maintenance(
+    authorized_client,
+):
+    response = authorized_client.patch(
+        "/maintenance-blocks/1",
+        json={"reason": "Изменение причины"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_maintenance_conflicts_with_booking(
+    created_booking,
+    admin_client,
+):
+    data = {
+        "room_id": created_booking["room_id"],
+        "starts_at": created_booking["starts_at"],
+        "ends_at": created_booking["ends_at"],
+        "reason": "Ремонт помещения",
+    }
+
+    response = admin_client.post(
+        "/maintenance-blocks",
+        json=data,
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "BOOKING_CONFLICT"
